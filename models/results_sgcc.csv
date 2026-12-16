@@ -1,0 +1,5 @@
+Model,Precision,Recall,F1,PR-AUC,ROC-AUC,Precision@top10%,Recall@top10%
+Logistic Regression,0.195,0.494,0.28,0.225,0.726,0.246,0.289
+Random Forest,0.318,0.431,0.366,0.331,0.759,0.341,0.4
+XGBoost,0.412,0.323,0.362,0.336,0.774,0.337,0.395
+Isolation Forest,0.108,0.638,0.185,0.106,0.591,0.116,0.137
