@@ -10,3 +10,4 @@ dataset/sgcc/
 models/*.joblib
 models/*.parquet
 models/*.npy
+data/*.db*
