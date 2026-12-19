@@ -145,9 +145,7 @@ with tab1:
         "score": "Suspicion score", "true_flag": "SGCC label (demo only)"})
     shown["Suspicion score"] = shown["Suspicion score"].round(3)
     shown["SGCC label (demo only)"] = shown["SGCC label (demo only)"].map({1: "Thief", 0: "Honest"})
-    st.dataframe(shown.head(500), hide_index=True)
-    if k > 500:
-        st.caption(f"Showing the top 500 of {k:,}. The download has all {k:,}.")
+    st.dataframe(shown, hide_index=True)
     st.download_button("Download this inspection list (CSV)", shown.to_csv(index=False),
                        file_name="inspection_list.csv", mime="text/csv")
 
@@ -165,7 +163,7 @@ with tab1:
 # ------------------------------------------------------------------ tab 2
 with tab2:
     st.subheader("Why was this customer flagged?")
-    options = flagged.head(200)
+    options = view
     labels = {int(r.row): f"#{int(r.rank)} · {str(r.customer_id)[:10]}… · score {float(r.score):.2f}"
               for r in options.itertuples()}
     pick = st.selectbox("Choose a flagged customer", list(labels),
