@@ -11,7 +11,7 @@ import streamlit as st
 
 from gridguard import audit, auth, employees, permissions, stats, theme
 from gridguard.db import connect, init_db
-from gridguard.views import dashboard, settings
+from gridguard.views import analysis_history, dashboard, dataset_upload, screening, settings
 
 st.set_page_config(page_title="GridGuard AI", page_icon="⚡", layout="wide")
 
@@ -22,6 +22,9 @@ ROLE_LABELS = {"administrator": "Administrator", "data_analyst": "Data Analyst",
 # A page only appears if the role is allowed to open it AND it has been built.
 IMPLEMENTED = {
     "Dashboard": (dashboard.render, "dashboard", ":material/dashboard:", True),
+    "Screening": (screening.render, "screening", ":material/speed:", False),
+    "Dataset Upload": (dataset_upload.render, "dataset-upload", ":material/upload_file:", False),
+    "Analysis History": (analysis_history.render, "analysis-history", ":material/history:", False),
     "Settings": (settings.render, "settings", ":material/settings:", False),
 }
 

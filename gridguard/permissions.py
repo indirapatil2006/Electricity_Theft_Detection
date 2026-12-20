@@ -1,17 +1,17 @@
 """Who may see which page and do which action. Checked on the server side, never only in the menu."""
 
 ALL_PAGES = [
-    "Dashboard", "Dataset Upload", "Analysis History", "Customer Management",
+    "Dashboard", "Screening", "Dataset Upload", "Analysis History", "Customer Management",
     "Inspection Management", "Reports", "Notifications", "Audit Logs", "User Management", "Settings",
 ]
 
 PAGES = {
     "administrator": ALL_PAGES,
-    "data_analyst": ["Dashboard", "Dataset Upload", "Analysis History", "Customer Management",
+    "data_analyst": ["Dashboard", "Screening", "Dataset Upload", "Analysis History", "Customer Management",
                      "Reports", "Notifications", "Settings"],
     "inspection_officer": ["Dashboard", "Customer Management", "Inspection Management",
                            "Notifications", "Settings"],
-    "supervisor": ["Dashboard", "Analysis History", "Customer Management", "Inspection Management",
+    "supervisor": ["Dashboard", "Screening", "Analysis History", "Customer Management", "Inspection Management",
                    "Reports", "Notifications", "Settings"],
 }
 
@@ -20,6 +20,7 @@ PAGES = {
 ACTIONS = {
     "upload_dataset": {"administrator", "data_analyst"},
     "run_analysis": {"administrator", "data_analyst"},
+    "view_screening": {"administrator", "data_analyst", "supervisor"},
     "view_benchmark_labels": {"administrator", "data_analyst"},
     "generate_report": {"administrator", "data_analyst", "supervisor"},
     "assign_inspection": {"administrator", "supervisor"},

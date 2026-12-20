@@ -32,15 +32,18 @@ def section(title):
     st.markdown(f'<div class="gg-section">{html.escape(title)}</div>', unsafe_allow_html=True)
 
 
-def html_table(df, empty_title="Nothing here yet", empty_text=""):
-    """A table drawn with plain HTML so it follows the light/dark theme exactly."""
+def html_table(df, empty_title="Nothing here yet", empty_text="", max_height=420):
+    """A table drawn with plain HTML so it follows the light/dark theme exactly.
+
+    Long tables scroll inside their own box (vertical scrollbar) and the header row stays fixed at the top.
+    """
     if df is None or df.empty:
         return empty_state(empty_title, empty_text)
     head = "".join(f"<th>{html.escape(str(c))}</th>" for c in df.columns)
     rows = "".join("<tr>" + "".join(f"<td>{html.escape(str(v))}</td>" for v in r) + "</tr>"
                    for r in df.itertuples(index=False))
-    st.markdown(f'<div class="gg-card gg-scroll"><table class="gg-table"><thead><tr>{head}</tr></thead>'
-                f"<tbody>{rows}</tbody></table></div>", unsafe_allow_html=True)
+    st.markdown(f'<div class="gg-card gg-scroll" style="max-height:{int(max_height)}px"><table class="gg-table">'
+                f"<thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>", unsafe_allow_html=True)
 
 
 def _style(chart, theme):

@@ -51,6 +51,19 @@ class Predictor:
         })
         return out.sort_values("strength", ascending=False).head(top).reset_index(drop=True)
 
+    def explain_many(self, feat, top=6):
+        """For every row: the clues that moved the score the most, as a list of small dictionaries."""
+        X = feat[self.features].astype(float)
+        contrib = self.model.get_booster().predict(xgb.DMatrix(X), pred_contribs=True)[:, :-1]
+        order = np.argsort(-np.abs(contrib), axis=1)[:, :top]
+        out = []
+        for r in range(len(X)):
+            out.append([{"clue": self.features[j], "name": NAMES.get(self.features[j], self.features[j]),
+                         "value": round(float(X.iat[r, j]), 4),
+                         "effect": "raises suspicion" if contrib[r, j] > 0 else "lowers suspicion",
+                         "strength": round(float(abs(contrib[r, j])), 4)} for j in order[r]])
+        return out
+
 
 def evaluate(y, score, cutoff):
     """Benchmark metrics. Only meaningful when real labels exist."""

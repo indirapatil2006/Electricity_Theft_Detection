@@ -54,10 +54,30 @@ html, body, .stApp, .stApp [data-testid="stAppViewContainer"], .stApp [data-test
 .stApp [data-testid="stSidebar"] hr {{ border-color: rgba(255,255,255,0.15) !important; }}
 
 /* ---- inputs, buttons, pop-ups, alerts ---- */
-.stApp [data-baseweb="input"], .stApp [data-baseweb="base-input"], .stApp [data-baseweb="select"] > div,
-.stApp [data-baseweb="textarea"] {{
-    background: var(--surface2) !important; border-color: var(--border) !important; }}
+/* Streamlit 1.67 no longer uses BaseWeb, so we target its real test ids. Every box gets our surface colour. */
+.stApp [data-testid="stTextInputRootElement"], .stApp [data-testid="stNumberInputContainer"],
+.stApp [data-testid="stDateInputField"], .stApp [data-testid="stFileUploaderDropzone"],
+.stApp [data-testid="stSelectbox"] div:has(> input), .stApp [data-testid="stMultiSelect"] div:has(> input),
+.stApp [data-baseweb="input"], .stApp [data-baseweb="base-input"], .stApp [data-baseweb="select"] > div, .stApp [data-baseweb="textarea"] {{
+    background: var(--surface2) !important; border: 1px solid var(--border) !important; border-radius: 10px !important; }}
+.stApp [data-testid="stTextInputRootElement"]:focus-within, .stApp [data-testid="stNumberInputContainer"]:focus-within,
+.stApp [data-testid="stDateInputField"]:focus-within, .stApp [data-testid="stSelectbox"] div:has(> input:focus) {{
+    border-color: var(--primary) !important; box-shadow: 0 0 0 2px var(--shadow); }}
 .stApp input, .stApp textarea {{ color: var(--text) !important; -webkit-text-fill-color: var(--text) !important; background: transparent !important; }}
+.stApp [data-testid="stDateInputField"] *, .stApp [data-testid="stFileUploaderDropzone"] *,
+.stApp [data-testid="stNumberInputContainer"] * {{ color: var(--text) !important; }}
+.stApp [data-testid="stFileUploaderDropzone"] button {{ background: var(--surface) !important; border: 1px solid var(--border) !important; }}
+.stApp [data-testid="stFileUploaderDropzoneInstructions"] * {{ color: var(--muted) !important; }}
+.stApp [data-testid="stNumberInputStepDown"], .stApp [data-testid="stNumberInputStepUp"] {{ background: var(--surface) !important; }}
+/* drop-down lists and the calendar pop-up are drawn outside the page, so no .stApp in front */
+[data-testid="stSelectboxVirtualDropdown"], [data-testid="stMultiSelectDropdown"], [data-testid="stDateInputCalendar"],
+[data-testid="stDateInputQuickSelectPopover"], [role="listbox"] {{
+    background: var(--surface) !important; border: 1px solid var(--border) !important; border-radius: 12px !important; }}
+[data-testid="stSelectboxVirtualDropdown"] *, [data-testid="stMultiSelectDropdown"] *, [data-testid="stDateInputCalendar"] *,
+[data-testid="stDateInputQuickSelectPopover"] *, [role="listbox"] *, [role="option"] {{ color: var(--text) !important; }}
+[role="option"]:hover, [role="option"][aria-selected="true"], [role="option"][data-focused="true"] {{ background: var(--surface2) !important; }}
+.stApp [data-testid="stSliderThumbValue"] {{ color: var(--primary) !important; font-weight: 700; }}
+.stApp [data-testid="stSliderTickBar"] * {{ color: var(--muted) !important; }}
 .stApp [data-testid^="stBaseButton"], .stApp [data-testid="stPopoverButton"] {{
     background: var(--surface) !important; border: 1px solid var(--border) !important; border-radius: 10px !important;
     transition: border-color .15s ease, box-shadow .15s ease; }}
@@ -95,9 +115,12 @@ html, body, .stApp, .stApp [data-testid="stAppViewContainer"], .stApp [data-test
 .stApp .gg-empty svg {{ stroke: var(--primary); margin-bottom: 8px; }}
 .stApp .gg-empty-title {{ color: var(--text) !important; font-weight: 700; }}
 .stApp .gg-empty-text {{ color: var(--muted) !important; font-size: .88rem; max-width: 420px; margin: 4px auto 0 auto; }}
-.stApp .gg-scroll {{ overflow-x: auto; }}
-.stApp .gg-table {{ width: 100%; border-collapse: collapse; font-size: .9rem; }}
-.stApp .gg-table th {{ text-align: left; color: var(--muted) !important; font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }}
+.stApp .gg-scroll {{ overflow: auto; scrollbar-width: thin; scrollbar-color: var(--primary) var(--surface2); }}
+.stApp .gg-scroll::-webkit-scrollbar {{ width: 10px; height: 10px; }}
+.stApp .gg-scroll::-webkit-scrollbar-track {{ background: var(--surface2); border-radius: 8px; }}
+.stApp .gg-scroll::-webkit-scrollbar-thumb {{ background: var(--primary); border-radius: 8px; border: 2px solid var(--surface2); }}
+.stApp .gg-table {{ width: 100%; border-collapse: separate; border-spacing: 0; font-size: .9rem; }}
+.stApp .gg-table th {{ position: sticky; top: 0; z-index: 2; background: var(--surface); text-align: left; color: var(--muted) !important; font-weight: 600; padding: 8px 10px; border-bottom: 2px solid var(--border); white-space: nowrap; }}
 .stApp .gg-table td {{ color: var(--text) !important; padding: 8px 10px; border-bottom: 1px solid var(--border); }}
 .stApp .gg-table tr:hover td {{ background: var(--surface2); }}
 .stApp .gg-note {{ background: var(--surface2); border: 1px solid var(--border); border-left: 4px solid var(--warn);
