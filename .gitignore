@@ -11,3 +11,4 @@ models/*.joblib
 models/*.parquet
 models/*.npy
 data/*.db*
+sample_*.csv
