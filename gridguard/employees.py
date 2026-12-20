@@ -71,3 +71,11 @@ def change_password(con, employee_id, old_password, new_password):
                 (hash_password(new_password), employee_id))
     con.commit()
     audit.log(con, employee_id, "password_changed", "employee", employee_id)
+
+
+def set_theme(con, employee_id, theme):
+    """Remember the employee's light/dark choice."""
+    if theme not in ("light", "dark"):
+        raise ValueError("Theme must be light or dark.")
+    con.execute("UPDATE employees SET theme = ? WHERE employee_id = ?", (theme, employee_id))
+    con.commit()
