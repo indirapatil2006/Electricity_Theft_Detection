@@ -5,6 +5,7 @@ import streamlit as st
 from .. import components as ui
 from .. import datasets, permissions
 from ..ml.reference import load_reference
+from ..ui_extra import inspected_banner
 
 
 def _pct(x):
@@ -73,6 +74,7 @@ def show_run(con, emp, run_id, key):
                           "warn" if row["is_suspicious"] else "good")])
             st.write("")
             st.caption(f"Customer ID: {row['customer_id']}")
+            inspected_banner(con, emp, customer_pk=int(pick))
             series = datasets.series_for(con, run_id, pick)
             ui.section("Weekly usage")
             if series is None:
@@ -120,7 +122,7 @@ def show_run(con, emp, run_id, key):
                     ui.section(f"Customers the model has never seen ({u['n']:,}, of which {u['n_thieves']:,} thieves)")
                     ui.card_row([("PR-AUC", f"{u['pr_auc']:.3f}", f"guessing scores about {u['base_rate']:.3f}", "primary"),
                                  ("ROC-AUC", f"{u['roc_auc']:.3f}", "0.5 = guessing", "primary"),
-                                 ("Precision", _pct(u["precision"]), "flags that were thieves", "warn"),
+                                 ("Precision", _pct(u["precision"]), "flags that were thieves", "primary"),
                                  ("Recall", _pct(u["recall"]), "thieves that were flagged", "good"),
                                  ("F1", f"{u['f1']:.3f}", "balance of the two", "primary")])
                     st.write("")

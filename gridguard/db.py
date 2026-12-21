@@ -23,8 +23,20 @@ def init_db(path=None):
     """Create every table, rule and view. Safe to run again: it never deletes data."""
     con = connect(path)
     con.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    _upgrade(con)
     con.commit()
     return con
+
+
+def _upgrade(con):
+    """Add columns that older databases do not have yet. Never deletes or changes existing data."""
+    have = {r[1] for r in con.execute("PRAGMA table_info(datasets)")}
+    if "is_archived" not in have:
+        con.execute("ALTER TABLE datasets ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1))")
+    if "archived_at" not in have:
+        con.execute("ALTER TABLE datasets ADD COLUMN archived_at TEXT")
+    if "archived_by" not in have:
+        con.execute("ALTER TABLE datasets ADD COLUMN archived_by INTEGER REFERENCES employees(employee_id)")
 
 
 if __name__ == "__main__":

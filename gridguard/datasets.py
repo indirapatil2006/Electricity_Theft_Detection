@@ -14,6 +14,7 @@ import pandas as pd
 
 from . import audit, permissions
 from .ml.features import sf
+from .inspections import InspectionError
 from .ml.predictor import evaluate
 
 
@@ -24,7 +25,7 @@ def sha256_of(data: bytes) -> str:
 def find_same_file(con, sha):
     return con.execute(
         "SELECT d.dataset_id, d.name, d.uploaded_at, e.full_name FROM datasets d "
-        "JOIN employees e ON e.employee_id = d.uploaded_by WHERE d.file_sha256 = ? "
+        "JOIN employees e ON e.employee_id = d.uploaded_by WHERE d.file_sha256 = ? AND d.is_archived = 0 "
         "ORDER BY d.dataset_id DESC LIMIT 1", (sha,)).fetchone()
 
 
@@ -98,7 +99,7 @@ def list_runs(con, search="", since=None, until=None):
     sql = ("SELECT r.run_id, r.run_at, d.dataset_id, d.name AS dataset, d.file_name, r.method, e.full_name AS run_by, "
            "d.n_customers, r.n_suspicious, r.n_normal, d.has_labels FROM analysis_runs r "
            "JOIN datasets d ON d.dataset_id = r.dataset_id JOIN employees e ON e.employee_id = r.run_by "
-           "WHERE r.status = 'completed'")
+           "WHERE r.status = 'completed' AND d.is_archived = 0")
     args = []
     if search.strip():
         sql += " AND (d.name LIKE ? OR d.file_name LIKE ?)"
@@ -167,3 +168,56 @@ def run_metrics(con, emp, run_id, reference):
     if (~seen).sum() and 0 < y_u.sum() < len(y_u):
         out["unseen"] = evaluate(y_u, df["score"].to_numpy()[~seen], info["cutoff"])
     return out
+
+
+# ----------------------------------------------------------------- choosing and removing datasets
+def active_datasets(con):
+    """Datasets that have not been removed, newest first, each with its latest finished analysis."""
+    rows = con.execute(
+        "SELECT d.dataset_id, d.name, d.n_customers, d.has_labels, r.run_id, r.run_at, r.cutoff FROM datasets d "
+        "JOIN analysis_runs r ON r.run_id = (SELECT MAX(run_id) FROM analysis_runs "
+        "WHERE dataset_id = d.dataset_id AND status = 'completed') "
+        "WHERE d.is_archived = 0 ORDER BY r.run_id DESC").fetchall()
+    return [dict(r) for r in rows]
+
+
+def inspection_count(con, dataset_id):
+    """How many inspection records are linked to this dataset's predictions."""
+    return con.execute(
+        "SELECT COUNT(DISTINCT i.inspection_id) FROM inspections i "
+        "JOIN predictions p ON p.prediction_id = i.prediction_id "
+        "JOIN analysis_runs r ON r.run_id = p.run_id WHERE r.dataset_id = ?", (dataset_id,)).fetchone()[0]
+
+
+def archive_dataset(con, emp, dataset_id):
+    """Remove a dataset from every list and chart. Nothing is deleted: its predictions stay because inspection
+    records point at them, and inspection history, the timeline and the audit log are never touched."""
+    permissions.require(emp["role"], "remove_dataset")
+    row = con.execute("SELECT name, is_archived FROM datasets WHERE dataset_id = ?", (dataset_id,)).fetchone()
+    if not row:
+        raise InspectionError("This dataset does not exist.")
+    if row["is_archived"]:
+        raise InspectionError("This dataset was already removed.")
+    kept = inspection_count(con, dataset_id)
+    con.execute("UPDATE datasets SET is_archived = 1, archived_at = datetime('now'), archived_by = ? WHERE dataset_id = ?",
+                (emp["employee_id"], dataset_id))
+    con.commit()
+    audit.log(con, emp["employee_id"], "dataset_removed", "dataset", dataset_id,
+              f"{row['name']}; {kept} inspection record(s) kept")
+    return kept
+
+
+def screening_table(con, run_id, dataset_id, reference, with_labels):
+    """One saved analysis as a table for the Screening page. Benchmark labels are read only when asked for."""
+    flag = "l.flag" if with_labels else "NULL"
+    rows = con.execute(
+        f"SELECT c.customer_id AS customer_pk, c.external_id AS customer_id, p.score, p.is_suspicious, "
+        f"{flag} AS true_flag FROM predictions p JOIN customers c ON c.customer_id = p.customer_id "
+        f"LEFT JOIN benchmark_labels l ON l.customer_id = p.customer_id AND l.dataset_id = ? "
+        f"WHERE p.run_id = ?", (dataset_id, run_id)).fetchall()
+    df = pd.DataFrame([dict(r) for r in rows], columns=["customer_pk", "customer_id", "score", "is_suspicious", "true_flag"])
+    train = set(reference["train_ids"])
+    df["split"] = np.where(df["customer_id"].isin(train), "train", "test")
+    if not with_labels:
+        df = df.drop(columns=["true_flag"])
+    return df.set_index("customer_pk")

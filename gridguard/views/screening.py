@@ -17,7 +17,8 @@ import streamlit as st
 import xgboost as xgb
 
 from .. import components as ui
-from .. import permissions
+from .. import datasets, permissions
+from ..ui_extra import dataset_picker, inspected_banner
 from ..ml.names import NAMES
 from ..theme import colours
 
@@ -81,7 +82,7 @@ def _usage_chart(weeks, usage, theme):
              .encode(x=alt.X("Week:T", title=None), y=alt.Y("Average daily usage (kWh):Q", title="Average daily usage (kWh)"),
                      color=alt.Color("Line:N", title=None,
                                      scale=alt.Scale(domain=["Weekly average usage", "This customer's normal (median week)"],
-                                                     range=[c["primary"], c["warn"]])),
+                                                     range=[c["primary"], c["signal"]])),
                      tooltip=["Line", "Week", "Average daily usage (kWh)"])
              .properties(height=280, width="container"))
     st.altair_chart(ui._style(chart, theme), theme=None)
@@ -90,20 +91,30 @@ def _usage_chart(weeks, usage, theme):
 def render(con, emp):
     if not permissions.can(emp["role"], "view_screening"):
         return st.error("Your role cannot open the screening page.")
-    if not (SCORES_PATH.exists() and WEEKLY_PATH.exists() and MODEL_PATH.exists()):
-        return ui.empty_state("Screening data not found",
-                              "From the project root, run:  python src/sgcc_export.py  and then reload this page.")
 
     theme = emp["theme"]
-    show_labels = permissions.can(emp["role"], "view_benchmark_labels")
-    table, weekly, bundle = _table(), _weekly(), _bundle()
-    model, features = bundle["model"], bundle["features"]
-    cutoff = float(bundle["cutoff"])
-
     st.markdown("### Screening")
-    st.markdown('<div class="gg-note"><b>Prototype on a public benchmark (SGCC, China).</b> This is not Indian commercial '
-                "data. A high score means a <i>suspicious usage pattern</i>, not proof of theft. Every flagged customer needs "
-                "a field inspection before anything is concluded.</div>", unsafe_allow_html=True)
+    source = dataset_picker(con, "scr_source", "SGCC benchmark (model test customers)")
+    benchmark = source["kind"] == "benchmark"
+    if benchmark:
+        if not (SCORES_PATH.exists() and WEEKLY_PATH.exists() and MODEL_PATH.exists()):
+            return ui.empty_state("Screening data not found",
+                                  "From the project root, run:  python src/sgcc_export.py  and then reload this page.")
+        table, weekly, bundle = _table(), _weekly(), _bundle()
+        model, features = bundle["model"], bundle["features"]
+        cutoff = float(bundle["cutoff"])
+        has_labels = True
+    else:
+        from ..ml.reference import load_reference
+        cutoff = float(source["cutoff"])
+        has_labels = bool(source["has_labels"])
+    show_labels = permissions.can(emp["role"], "view_benchmark_labels") and has_labels
+    if not benchmark:
+        table = datasets.screening_table(con, source["run_id"], source["dataset_id"], load_reference(), show_labels)
+
+    st.markdown('<div class="gg-note"><b>Prototype trained on a public benchmark (SGCC, China).</b> This is not Indian '
+                "commercial data. A high score means a <i>suspicious usage pattern</i>, not proof of theft. Every flagged "
+                "customer needs a field inspection before anything is concluded.</div>", unsafe_allow_html=True)
     st.write("")
 
     # ---------------------------------------------------------------- controls
@@ -111,7 +122,7 @@ def render(con, emp):
     budget = left.slider("Inspection budget: visit the riskiest ...% of customers", 1, 30, 10, key="scr_budget",
                          help="A utility can only inspect a limited number of customers. This sets how many.")
     include_train = False
-    if show_labels:
+    if permissions.can(emp["role"], "view_benchmark_labels"):
         include_train = right.checkbox("Also include customers the model learned from", value=False, key="scr_train",
                                        help="Off is the honest view: only customers the model has never seen. "
                                             "Customers it trained on look unrealistically easy.")
@@ -123,10 +134,16 @@ def render(con, emp):
     k = max(1, int(n_total * budget / 100))
     flagged = view.head(k)
 
-    st.caption(f"Ranking {n_total:,} customers ({'all customers' if include_train else 'unseen test customers only'}).")
+    if n_total == 0:
+        return ui.empty_state("No unseen customers", "Every customer in this dataset was used to train the model. "
+                              "Tick 'Also include customers the model learned from' to see them.")
+    st.caption(f"Ranking {n_total:,} customers ({'all customers' if include_train else 'customers the model never saw'}).")
 
     # ---------------------------------------------------------------- summary cards
-    if show_labels:
+    if show_labels and int(view["true_flag"].sum()) == 0:
+        ui.card_row([("Customers to inspect", f"{k:,}", f"{budget}% of {n_total:,}", "primary"),
+                     ("Real thieves", "0", "none among these customers in the benchmark labels", "good")])
+    elif show_labels:
         total_thieves = int(view["true_flag"].sum())
         caught = int(flagged["true_flag"].sum())
         base = total_thieves / n_total
@@ -134,7 +151,7 @@ def render(con, emp):
             ("Customers to inspect", f"{k:,}", f"{budget}% of {n_total:,}", "primary"),
             ("Real thieves found", f"{caught:,} of {total_thieves:,}", "SGCC benchmark labels", "good"),
             ("Share of flags that were real", f"{caught / k:.0%}", f"{(caught / k) / base:.1f}x better than random", "good"),
-            ("Share of all thieves found", f"{caught / total_thieves:.0%}", f"random picking finds about {budget}%", "warn"),
+            ("Share of all thieves found", f"{caught / total_thieves:.0%}", f"random picking finds about {budget}%", "primary"),
         ])
     else:
         above = int((view["score"] >= cutoff).sum())
@@ -164,7 +181,7 @@ def render(con, emp):
         st.download_button("Download this inspection list (CSV)", full.to_csv(index=False),
                            file_name="inspection_list.csv", mime="text/csv", key="scr_dl")
 
-        if show_labels:
+        if show_labels and int(view["true_flag"].sum()) > 0:
             st.write("")
             ui.section("How much better than random picking?")
             st.caption("Inspect customers in order of score. The curve shows the share of all thieves you would find. "
@@ -192,26 +209,44 @@ def render(con, emp):
             cards.append(("SGCC label (benchmark only)", "Thief" if rec["true_flag"] == 1 else "Honest",
                           "not a field inspection result", "primary"))
         ui.card_row(cards)
+        inspected_banner(con, emp, external_id=rec["customer_id"])
         st.write("")
 
-        usage = weekly[int(pick)]
-        weeks = pd.date_range(bundle["start_date"], periods=len(usage), freq="7D")
-        _usage_chart(weeks, usage, theme)
-        st.caption("Sustained stretches well below the normal line are what many theft patterns look like. "
-                   "Closed shops, holidays and broken meters can look the same.")
+        if benchmark:
+            usage = weekly[int(pick)]
+            weeks = pd.date_range(bundle["start_date"], periods=len(usage), freq="7D")
+            _usage_chart(weeks, usage, theme)
+            st.caption("Sustained stretches well below the normal line are what many theft patterns look like. "
+                       "Closed shops, holidays and broken meters can look the same.")
 
-        row = rec[features].astype(float).to_frame().T
-        contribs = model.get_booster().predict(xgb.DMatrix(row), pred_contribs=True)[0][:-1]
-        reasons = pd.DataFrame({
-            "Clue": [NAMES.get(f, f) for f in features],
-            "This customer's value": [f"{rec[f]:.2f}" for f in features],
-            "Effect on score": np.where(contribs > 0, "raises suspicion", "lowers suspicion"),
-            "Strength": np.abs(contribs).round(2),
-        }).sort_values("Strength", ascending=False).head(6)
-        ui.section("What pushed the score the most")
-        ui.html_table(reasons)
-        st.caption("These show what moved the model's score. They do not prove theft, "
-                   "and they do not say why the customer behaves this way.")
+            row = rec[features].astype(float).to_frame().T
+            contribs = model.get_booster().predict(xgb.DMatrix(row), pred_contribs=True)[0][:-1]
+            reasons = pd.DataFrame({
+                "Clue": [NAMES.get(f, f) for f in features],
+                "This customer's value": [f"{rec[f]:.2f}" for f in features],
+                "Effect on score": np.where(contribs > 0, "raises suspicion", "lowers suspicion"),
+                "Strength": np.abs(contribs).round(2),
+            }).sort_values("Strength", ascending=False).head(6)
+            ui.section("What pushed the score the most")
+            ui.html_table(reasons)
+            st.caption("These show what moved the model's score. They do not prove theft, "
+                       "and they do not say why the customer behaves this way.")
+        else:
+            series = datasets.series_for(con, source["run_id"], int(pick))
+            if series is None:
+                ui.empty_state("No usage stored", "No weekly usage is stored for this customer.")
+            else:
+                _usage_chart(series["Week"].to_numpy(), series["Average daily usage (kWh)"].to_numpy(), theme)
+            expl = datasets.explanation_for(con, source["run_id"], int(pick))
+            ui.section("What pushed the score the most")
+            if expl:
+                ui.html_table(pd.DataFrame({"Clue": [e["name"] for e in expl],
+                                            "This customer's value": [f"{e['value']:.2f}" for e in expl],
+                                            "Effect on score": [e["effect"] for e in expl],
+                                            "Strength": [f"{e['strength']:.2f}" for e in expl]}))
+                st.caption("These show what moved the model's score. They do not prove theft.")
+            else:
+                st.info("Explanations are saved for suspicious customers only.")
 
     # ---------------------------------------------------------------- tab 3: model comparison
     with t3:
@@ -220,7 +255,7 @@ def render(con, emp):
             ui.html_table(pd.read_csv(RESULTS_PATH))
         else:
             ui.empty_state("Comparison table not found", "Run  python src/sgcc_train_v2.py  to create it.")
-        base_rate = float(table["true_flag"].mean())
+        base_rate = float(table["true_flag"].mean()) if benchmark else 0.085   # 8.5% of SGCC customers are thieves
         st.markdown(
             "- **PR-AUC** is the main score: how well real thieves are ranked near the top. "
             f"Guessing scores about {base_rate:.3f}.\n"

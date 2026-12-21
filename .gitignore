@@ -12,3 +12,4 @@ models/*.parquet
 models/*.npy
 data/*.db*
 sample_*.csv
+gridguard_current.zip

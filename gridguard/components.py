@@ -11,16 +11,14 @@ _ICON = ('<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke-wid
          'stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>')
 
 
-def metric_card(label, value, hint="", tone="primary"):
-    return (f'<div class="gg-card"><div class="gg-bar" style="background:var(--{tone})"></div>'
-            f'<div class="gg-label">{html.escape(label)}</div><div class="gg-value">{html.escape(str(value))}</div>'
-            f'<div class="gg-hint">{html.escape(hint)}</div></div>')
-
-
 def card_row(items):
-    """items = list of (label, value, hint, tone)."""
-    for col, (label, value, hint, tone) in zip(st.columns(len(items)), items):
-        col.markdown(metric_card(label, value, hint, tone), unsafe_allow_html=True)
+    """One readout strip. items = list of (label, value, hint, tone).
+    Only 'warn' (flagged) and 'bad' (confirmed theft) get a coloured edge, so colour keeps its meaning."""
+    cells = "".join(
+        f'<div class="gg-cell {tone if tone in ("warn", "bad") else ""}"><div class="gg-cap">{html.escape(label)}</div>'
+        f'<div class="gg-num">{html.escape(str(value))}</div><div class="gg-hint">{html.escape(hint)}</div></div>'
+        for label, value, hint, tone in items)
+    st.markdown(f'<div class="gg-readout" style="--n:{len(items)}">{cells}</div>', unsafe_allow_html=True)
 
 
 def empty_state(title, text):
@@ -57,7 +55,7 @@ def _style(chart, theme):
 
 def donut(df, label, value, colour_map, theme):
     domain, rng = list(colour_map), [colours(theme)[v] for v in colour_map.values()]
-    chart = (alt.Chart(df).mark_arc(innerRadius=58, stroke=colours(theme)["surface"], strokeWidth=2)
+    chart = (alt.Chart(df).mark_arc(innerRadius=62, stroke=colours(theme)["surface"], strokeWidth=3)
              .encode(theta=alt.Theta(f"{value}:Q"),
                      color=alt.Color(f"{label}:N", scale=alt.Scale(domain=domain, range=rng), title=None),
                      tooltip=[label, value])
@@ -73,14 +71,14 @@ def bars(df, x, y, theme, colour="primary", horizontal=False):
     else:
         enc.update(x=alt.X(f"{x}:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
                    y=alt.Y(f"{y}:Q", title=None))
-    chart = (alt.Chart(df).mark_bar(color=c[colour], cornerRadiusEnd=4).encode(**enc)
+    chart = (alt.Chart(df).mark_bar(color=c[colour], cornerRadiusEnd=2).encode(**enc)
              .properties(height=240, width="container"))
     st.altair_chart(_style(chart, theme), theme=None)
 
 
 def line(df, x, y, theme, colour="primary"):
     c = colours(theme)
-    chart = (alt.Chart(df).mark_line(color=c[colour], strokeWidth=2.5, point=alt.OverlayMarkDef(color=c[colour]))
+    chart = (alt.Chart(df).mark_line(color=c[colour], strokeWidth=2)
              .encode(x=alt.X(f"{x}:T", title=None), y=alt.Y(f"{y}:Q", title=None), tooltip=[x, y])
              .properties(height=260, width="container"))
     st.altair_chart(_style(chart, theme), theme=None)

@@ -20,6 +20,7 @@ PAGES = {
 ACTIONS = {
     "upload_dataset": {"administrator", "data_analyst"},
     "run_analysis": {"administrator", "data_analyst"},
+    "remove_dataset": {"administrator", "data_analyst"},
     "view_screening": {"administrator", "data_analyst", "supervisor"},
     "view_benchmark_labels": {"administrator", "data_analyst"},
     "generate_report": {"administrator", "data_analyst", "supervisor"},

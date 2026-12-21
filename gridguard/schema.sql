@@ -58,7 +58,11 @@ CREATE TABLE IF NOT EXISTS datasets (
     start_date    TEXT,
     has_labels    INTEGER NOT NULL DEFAULT 0 CHECK (has_labels IN (0, 1)),
     uploaded_by   INTEGER NOT NULL REFERENCES employees(employee_id),
-    uploaded_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    uploaded_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    -- "Removing" a dataset only hides it. Its predictions stay, because inspection records point at them.
+    is_archived   INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+    archived_at   TEXT,
+    archived_by   INTEGER REFERENCES employees(employee_id)
 );
 
 -- Benchmark labels (SGCC FLAG) live in their own table so operational screens never see them.

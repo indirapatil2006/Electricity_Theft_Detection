@@ -11,7 +11,8 @@ import streamlit as st
 
 from gridguard import audit, auth, employees, permissions, stats, theme
 from gridguard.db import connect, init_db
-from gridguard.views import analysis_history, dashboard, dataset_upload, screening, settings
+from gridguard.views import (analysis_history, customers, dashboard, dataset_upload, inspection_management,
+                             screening, settings)
 
 st.set_page_config(page_title="GridGuard AI", page_icon="⚡", layout="wide")
 
@@ -25,15 +26,10 @@ IMPLEMENTED = {
     "Screening": (screening.render, "screening", ":material/speed:", False),
     "Dataset Upload": (dataset_upload.render, "dataset-upload", ":material/upload_file:", False),
     "Analysis History": (analysis_history.render, "analysis-history", ":material/history:", False),
+    "Customer Management": (customers.render, "customers", ":material/groups:", False),
+    "Inspection Management": (inspection_management.render, "inspections", ":material/assignment:", False),
     "Settings": (settings.render, "settings", ":material/settings:", False),
 }
-
-_GRID = ('<svg viewBox="0 0 400 90" width="100%" height="90" fill="none" stroke="#7FB0FF" stroke-width="1.8" '
-         'stroke-linecap="round" stroke-linejoin="round">'
-         '<path d="M10 70 L70 30 L130 60 L190 20 L250 55 L310 25 L390 65"/>'
-         '<circle cx="70" cy="30" r="5"/><circle cx="130" cy="60" r="5"/><circle cx="190" cy="20" r="5"/>'
-         '<circle cx="250" cy="55" r="5"/><circle cx="310" cy="25" r="5"/>'
-         '<path d="M190 20 L190 6 M183 13 H197" opacity=".7"/></svg>')
 
 
 # ----------------------------------------------------------------- small actions (run before the page redraws)
@@ -66,18 +62,15 @@ def _logout():
 
 # ----------------------------------------------------------------- screens
 def login_screen(con):
-    _, middle, _ = st.columns([1, 1.5, 1])
+    _, middle, _ = st.columns([1, 1.3, 1])
     with middle:
-        st.markdown(f'<div class="gg-hero">{_GRID}<div class="gg-hero-name">GridGuard AI</div>'
-                    '<div class="gg-hero-tag">Smarter Detection. Better Inspections.</div></div>', unsafe_allow_html=True)
-        st.write("")
-        st.markdown("#### GridGuard AI – Employee Portal")
-        st.write("Welcome. Sign in with your official company e-mail. Access is for authorised "
-                 "electricity distribution employees only.")
+        st.markdown('<div class="gg-login-mark"></div><div class="gg-login-name">GridGuard AI</div>'
+                    '<div class="gg-login-line">Finds customers whose electricity use looks unusual, and tracks '
+                    'the inspections that follow. For authorised distribution staff.</div>', unsafe_allow_html=True)
         with st.form("login"):
-            email = st.text_input("Official company e-mail", key="login_email")
+            email = st.text_input("Company e-mail", key="login_email")
             password = st.text_input("Password", type="password", key="login_password")
-            submitted = st.form_submit_button("Sign in securely")
+            submitted = st.form_submit_button("Sign in", type="primary")
         if submitted:
             employee, message = auth.authenticate(con, email, password)
             if employee:
@@ -113,8 +106,7 @@ def change_password_screen(con, emp):
 
 def topbar(con, emp, page_title):
     brand, bell, mode, profile = st.columns([5, 1, 2, 2], vertical_alignment="center")
-    brand.markdown(f'<div class="gg-brand">Grid<b>Guard</b> AI</div>'
-                   f'<div class="gg-page">{html.escape(page_title)}</div>', unsafe_allow_html=True)
+    brand.markdown('<div class="gg-brand">GridGuard <span>AI</span></div>', unsafe_allow_html=True)
     rows, unread = stats.notifications(con, emp["employee_id"])
     with bell.popover(str(unread), icon=":material/notifications:"):
         if not rows:

@@ -89,7 +89,7 @@ def _workflow(con, emp, predictor):
 
     ui.card_row([("Customers", f"{report.info['n_customers']:,}", "ready to analyse", "primary"),
                  ("Days of usage", f"{report.info['n_day_columns']:,}", "match the model's calendar", "good"),
-                 ("Missing readings", f"{report.info['missing_share']:.0%}", "filled in like the training data", "warn"),
+                 ("Missing readings", f"{report.info['missing_share']:.0%}", "filled in like the training data", "primary"),
                  ("Labels", "Yes" if report.info["has_labels"] else "No",
                   "benchmark metrics available" if report.info["has_labels"] else "theft status unknown", "primary")])
     st.write("")

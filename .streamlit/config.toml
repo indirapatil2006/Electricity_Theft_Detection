@@ -1,10 +1,10 @@
 # Streamlit's own colours. GridGuard AI draws its own light and dark themes on top of this base.
 [theme]
 base = "light"
-primaryColor = "#1F6FEB"
-backgroundColor = "#F4F7FB"
-secondaryBackgroundColor = "#EEF3FA"
-textColor = "#0B1F3A"
+primaryColor = "#1F4E79"
+backgroundColor = "#EBEDEC"
+secondaryBackgroundColor = "#E2E6E5"
+textColor = "#1A2630"
 font = "sans serif"
 
 [client]
